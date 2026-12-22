@@ -19,4 +19,5 @@ until the embed is pointed at a newer commit (or at a tag/release you create on 
 
 ## Versions
 
+- **v0.2.0** — Dark band: quote reveal, Digital Worker card dither and cursors, How it works (canvas, crumbs, tabs). Each part runs in its own try block.
 - **v0.1.0** (`e3e6449`) — Problem section: entrance, spawn-in of the card drawings, hover spotlight.
