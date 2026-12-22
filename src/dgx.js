@@ -1,4 +1,4 @@
-/*! DGX sections for digibee.com (Webflow) — v0.3.0
+/*! DGX sections for digibee.com (Webflow) — v0.3.1
  * Runs only where a [data-dgx="story"] wrapper exists. In the Webflow Designer custom code does not run,
  * so the sections stay static there; on the published page this adds the motion.
  * Webflow layers keep their own #DGX / … classes; this script adds short internal aliases
@@ -1885,7 +1885,7 @@ const gridColors=[hex('#EEE8FF'),hex('#E8DFFF')], gridEdge=hex('#8B5CF6');
 function drawFold(q){
   const align=ease(0,.46,q), tint=ease(.03,.91,q);
   const retract=ease(.13,.96,q), cover=1-ease(.78,.97,q);
-  const stroke=lerp(K/scaleSVG,1,align);
+  const stroke=1; // the drawing keeps 1px strokes (non-scaling) on the page
   ctx.lineWidth=stroke;ctx.lineJoin='round';
   for(const tile of tiles){
     if(tile.extra&&!cover)continue;
