@@ -1,4 +1,4 @@
-/*! DGX sections for digibee.com (Webflow) — v0.2.0
+/*! DGX sections for digibee.com (Webflow) — v0.3.0
  * Runs only where a [data-dgx="story"] wrapper exists. In the Webflow Designer custom code does not run,
  * so the sections stay static there; on the published page this adds the motion.
  * Webflow layers keep their own #DGX / … classes; this script adds short internal aliases
@@ -59,7 +59,7 @@ story.classList.add('dgx-js');
 
 /* ---- problem cards: hover spotlight (prototype, unchanged) ---- */
 
-const problemHover=new WeakMap();
+const problemHover=new WeakMap();window.__dgxProblemHover=problemHover;
 {
   /* AI stack cards — the hover highlight from "Problem section – hover highlight":
      a feathered spotlight follows the cursor over each card and deepens every shape's own purple,
@@ -272,117 +272,6 @@ const RAMP_FILL = ['#F9F6F0', '#FAF7F4', '#F9F6F7', '#F6F1F8', '#EDE2FF', '#E3D2
   addEventListener('blur',leave);
 }
 
-/* ---- problem section: entrance + spawn (prototype) ---- */
-(() => {
-if (!document.querySelector('[data-dgx="story"]')) return;
-'use strict';
-const root = document.documentElement;
-const narrow = matchMedia('(max-width:991px)');
-const still = matchMedia('(prefers-reduced-motion:reduce)');
-const clamp = (x, a=0, b=1) => Math.min(b, Math.max(a, x));
-const lerp = (a,b,t) => a+(b-a)*t;
-const fraction = (a,b,t) => clamp((t-a)/(b-a));
-const ease = (a,b,t) => {const k=fraction(a,b,t);return k*k*(3-2*k);};
-const query = s => document.querySelector(s);
-const head = query('[data-dgx=problem] .st-head');
-const cards = [...document.querySelectorAll('[data-dgx=problem] .pcard')];
-const groups = card => [...card.querySelectorAll('.pc-art > svg')].map(s=>[...s.querySelectorAll('.el')]);
-
-/* Entrance. Give the copy a short lead-in independent of how many paths were
-   exported. If we arrive by anchor, show any already-passed cards at once. */
-const ordering = new WeakMap();
-for (const card of cards) {
-  const sets = groups(card), shapes = sets[0];
-  const order = shapes.map((el,i)=>({i,top:el.getBBox().y})).sort((a,b)=>a.top-b.top);
-  const rank = new Array(shapes.length);
-  order.forEach(({i},k)=>rank[i]=k/Math.max(1,shapes.length-1));
-  ordering.set(card, {sets,rank});
-}
-function delays(){
-  cards.forEach((card,i)=>{
-    const {sets,rank}=ordering.get(card);
-    const stagger=narrow.matches?0:(i%3)*.125, spread=Math.min(.40,.024*rank.length);
-    for(const set of sets)set.forEach((e,j)=>e.style.setProperty('--d',(stagger+rank[j]*spread).toFixed(3)+'s'));
-    [...card.querySelectorAll('.pc-copy > *')].forEach((e,j)=>e.style.setProperty('--d',(stagger+.15+j*.075).toFixed(3)+'s'));
-  });
-}
-delays();
-/* problem-motion spawn: each shape out of its parent */
-const EO=(()=>{const n=28,pts=[];for(let i=0;i<=n;i++){const x=i/n;pts.push((1-Math.pow(1-x,3.6)).toFixed(4)+' '+(x*100).toFixed(1)+'%');}return 'linear('+pts.join(',')+')';})();
-const SINE='cubic-bezier(.37,0,.63,1)';
-const spawnPlan=new WeakMap();
-function vivid(el){ // how violet a shape's outline is: 0 pale … 1 full
-  const n=el.querySelector('[stroke]');let c=n&&n.getAttribute('stroke')||'';
-  if(c.startsWith('url(')){const g=el.ownerSVGElement.querySelector(c.slice(5,-1)+' stop');c=g?g.getAttribute('stop-color'):'';}
-  const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return 0;const v=parseInt(m[1],16),r=v>>16,g=v>>8&255,b=v&255;
-  return (Math.max(r,g,b)-Math.min(r,g,b))/255;
-}
-function planFor(card){
-  if(spawnPlan.has(card))return spawnPlan.get(card);
-  const {sets}=ordering.get(card), shapes=sets[0], svg=shapes[0].ownerSVGElement;
-  const box=shapes.map(e=>{const b=e.getBBox();return {x:b.x+b.width/2,y:b.y+b.height/2,b};});
-  const mode=card.dataset.mode;
-  // root: the most vivid shape (for the staircase, its front-left ground tile, so it can stack up)
-  let root=0;
-  if(mode==='stack')root=box.reduce((m,b,i)=>b.b.x<box[m].b.x-1||(Math.abs(b.b.x-box[m].b.x)<1&&b.b.y>box[m].b.y)?i:m,0);
-  else{let best=-1;shapes.forEach((e,i)=>{const v=vivid(e)-box[i].x*1e-5;if(v>best){best=v;root=i;}});}
-  // grow a tree outward: every shape hangs from the nearest shape already placed
-  const parent=new Array(shapes.length).fill(-1),depth=new Array(shapes.length).fill(0),placed=[root],left=new Set(shapes.keys());left.delete(root);
-  while(left.size){let bi=-1,bp=-1,bd=1e18;
-    for(const i of left)for(const j of placed){const d=(box[i].x-box[j].x)**2+(box[i].y-box[j].y)**2;if(d<bd){bd=d;bi=i;bp=j;}}
-    parent[bi]=bp;depth[bi]=depth[bp]+1;placed.push(bi);left.delete(bi);}
-  const maxD=Math.max(1,...depth);
-  // guide lines and links: everything drawn that isn't a shape
-  const isGuide=n=>!n.closest('.el,defs,mask,clipPath')&&n.tagName!=='g';
-  const guides=[...card.querySelectorAll('.pc-art > svg path, .pc-art > svg line')].filter(isGuide);
-  const r=box[root];
-  const plan={sets,parent,depth,maxD,root,box,guides:guides.map(g=>{const b=g.getBBox();
-    const fromL=r.x<b.x+b.width/2, fromT=r.y<b.y+b.height/2;   // grow away from the root
-    return {g,from:`inset(${fromT?0:100}% ${fromL?100:0}% ${fromT?100:0}% ${fromL?0:100}%)`};})};
-  spawnPlan.set(card,plan);return plan;
-}
-const spawning=new Set();
-function spawn(card){
-  if(still.matches||card.classList.contains('arrived')||!card.classList.contains('pcard'))return;
-  const P=planFor(card), row=card.parentElement, idx=[...row.children].filter(c=>c.classList.contains('pcard')).indexOf(card);
-  const t0=(narrow.matches?0:idx*.32)*1000, D=950, step=Math.max(60,Math.min(220,1050/P.maxD));
-  const anims=[];
-  P.sets.forEach(set=>set.forEach((el,i)=>{
-    const d=t0+P.depth[i]*step;
-    if(i===P.root){
-      anims.push(el.animate([{translate:'0px 7px'},{translate:'0px 0px'}],{duration:D,delay:t0,easing:EO,fill:'backwards'}));
-    }else{
-      const a=P.box[P.parent[i]],b=P.box[i];
-      anims.push(el.animate([{translate:`${(a.x-b.x).toFixed(2)}px ${(a.y-b.y).toFixed(2)}px`},{translate:'0px 0px'}],{duration:D,delay:d,easing:EO,fill:'backwards'}));
-    }
-    anims.push(el.animate([{opacity:0,offset:0},{opacity:0,offset:.12,easing:SINE},{opacity:1,offset:.5},{opacity:1,offset:1}],{duration:D,delay:i===P.root?t0:d,fill:'backwards'}));
-    if(card.dataset.mode==='rise'){el.style.transformBox='fill-box';el.style.transformOrigin='50% 100%';
-      anims.push(el.animate([{scale:'1 .42'},{scale:'1 1'}],{duration:D*1.15,delay:i===P.root?t0:d,easing:EO,fill:'backwards'}));}
-  }));
-  for(const {g,from} of P.guides)anims.push(g.animate([{clipPath:from,opacity:.0},{clipPath:'inset(0% 0% 0% 0%)',opacity:1}],
-    {duration:step*P.maxD+D*.7,delay:t0+step*.6,easing:'cubic-bezier(.33,.0,.2,1)',fill:'backwards'}));
-  // the card's text follows the drawing, line by line
-  [...card.querySelectorAll('.pc-copy > *')].forEach((e,j)=>e.style.setProperty('--d',((t0+step*Math.min(P.maxD,3)+j*110)/1000).toFixed(3)+'s'));
-  card.dataset.spawn='1';spawning.add(card);
-  Promise.all(anims.map(a=>a.finished.catch(()=>{}))).then(()=>{spawning.delete(card);delete card.dataset.spawn;});
-  card._spawn=anims;
-}
-function settleSpawn(card){(card._spawn||[]).forEach(a=>{try{a.finish();}catch(e){}});card._spawn=null;}
-if(!still.matches)root.classList.add('spawn');
-const entrance = new IntersectionObserver(entries=>{
-  for(const entry of entries){
-    if(!entry.isIntersecting)continue;
-    const el=entry.target;
-    if(entry.boundingClientRect.top<innerHeight*.28)el.classList.add('arrived');
-    spawn(el);el.classList.add('in');entrance.unobserve(el);
-  }
-},{rootMargin:'0px 0px 64px 0px'});
-for(const el of [head,...cards]){
-  if(still.matches)el.classList.add('in');
-  else entrance.observe(el);
-}
-
-})();
 
 }catch(e){console.error("[dgx]",e);}
 try{
@@ -1780,4 +1669,558 @@ window.__ready=true;
 }
 })();
 
+}catch(e){console.error("[dgx]",e);}
+try{
+
+/* ---- problem → dark hand-over: entrance, spawn, the cost staircase folding into the platform, colour flow (prototype script 5) ---- */
+(() => {
+'use strict';
+const storyEl=document.querySelector('[data-dgx="story"]');
+if(!storyEl||!document.querySelector('[data-dgx=problem]'))return;
+if(location.hash!=='#static')storyEl.classList.add('dgx-flow');
+const root = document.documentElement;
+const narrow = matchMedia('(max-width:991px)');
+const still = matchMedia('(prefers-reduced-motion:reduce)');
+const clamp = (x, a=0, b=1) => Math.min(b, Math.max(a, x));
+const lerp = (a,b,t) => a+(b-a)*t;
+const fraction = (a,b,t) => clamp((t-a)/(b-a));
+const ease = (a,b,t) => {const k=fraction(a,b,t);return k*k*(3-2*k);};
+const query = s => document.querySelector(s);
+const head = query('[data-dgx=problem] .st-head');
+const cards = [...document.querySelectorAll('[data-dgx=problem] .pcard')];
+const [c4,c5] = cards.slice(3);
+const row = c5.parentElement, art = c5.querySelector('.pc-art');
+const svg = art.querySelector('svg'), spot = c5.querySelector('.pc-spot');
+const slot = query('[data-dgx=fin-slot]'), heading = query('[data-dgx=dark-title]');
+const $stack = query('[data-dgx=problem]'), $dark = query('[data-dgx=dark]'), end = null;
+const how = query('#hiwx'), crumbs = how.querySelector('.hw-crumbs');
+const howTitle = query('.dgx-how-title');
+const problemHover = window.__dgxProblemHover || new WeakMap();
+
+const finCss=document.createElement('style');finCss.id='dgx-flow-css';finCss.textContent=`
+.fin-track{display:none}
+@media (min-width:992px) and (min-height:520px) and (prefers-reduced-motion:no-preference){
+.dgx-flow [data-dgx="dark-top"] .dgx-dark-head{padding-top:30px}
+.dgx-flow [data-dgx="fin-run"]{display:block;height:clamp(104px,21vh,228px)}
+.dgx-flow [data-dgx="fin-slot"]{display:block;height:270px}
+.fin-track{display:block;position:absolute;left:0;right:0;pointer-events:none;z-index:3;visibility:hidden}
+.fin-stage{position:sticky;pointer-events:none}
+.fin-cv{position:absolute;left:50%;top:0;display:block;pointer-events:none}
+.dgx-story .r2.fin-x,.dgx-story .r2.fin-x .pcard{border-color:transparent!important}
+.dgx-story .r2.fin-x .pcard::before{opacity:var(--card-wash,1)}
+.dgx-story .r2.fin-x .pc-copy>*,.dgx-story .r2.fin-x .pc-art>svg .el{transition:none}
+.dgx-story .r2.fin-x .pcard{pointer-events:none}
+.dgx-story .r2.fin-x .pcard .pc-spot{transition:none}
+.dgx-story .r2.fin-gone .pcard{opacity:0}
+}
+.fin-trims{position:absolute;inset:0;pointer-events:none;visibility:hidden}
+.fin-x .fin-trims{visibility:visible}
+.fin-trims i{position:absolute;display:block;background:#e6e2dd}
+.fin-trims .h{height:1px;left:0;right:0}
+.fin-trims .v{width:1px;top:0;bottom:0}
+@media (max-width:991px){.fin-trims{display:none}}
+`;document.head.appendChild(finCss);
+const groups = card => [...card.querySelectorAll('.pc-art > svg')].map(s=>[...s.querySelectorAll('.el')]);
+
+/* Entrance. Give the copy a short lead-in independent of how many paths were
+   exported. If we arrive by anchor, show any already-passed cards at once. */
+const ordering = new WeakMap();
+for (const card of cards) {
+  const sets = groups(card), shapes = sets[0];
+  const order = shapes.map((el,i)=>({i,top:el.getBBox().y})).sort((a,b)=>a.top-b.top);
+  const rank = new Array(shapes.length);
+  order.forEach(({i},k)=>rank[i]=k/Math.max(1,shapes.length-1));
+  ordering.set(card, {sets,rank});
+}
+function delays(){
+  cards.forEach((card,i)=>{
+    const {sets,rank}=ordering.get(card);
+    const stagger=narrow.matches?0:(i%3)*.125, spread=Math.min(.40,.024*rank.length);
+    for(const set of sets)set.forEach((e,j)=>e.style.setProperty('--d',(stagger+rank[j]*spread).toFixed(3)+'s'));
+    [...card.querySelectorAll('.pc-copy > *')].forEach((e,j)=>e.style.setProperty('--d',(stagger+.15+j*.075).toFixed(3)+'s'));
+  });
+}
+delays();
+/* problem-motion spawn: each shape out of its parent */
+const EO=(()=>{const n=28,pts=[];for(let i=0;i<=n;i++){const x=i/n;pts.push((1-Math.pow(1-x,3.6)).toFixed(4)+' '+(x*100).toFixed(1)+'%');}return 'linear('+pts.join(',')+')';})();
+const SINE='cubic-bezier(.37,0,.63,1)';
+const spawnPlan=new WeakMap();
+function vivid(el){ // how violet a shape's outline is: 0 pale … 1 full
+  const n=el.querySelector('[stroke]');let c=n&&n.getAttribute('stroke')||'';
+  if(c.startsWith('url(')){const g=el.ownerSVGElement.querySelector(c.slice(5,-1)+' stop');c=g?g.getAttribute('stop-color'):'';}
+  const m=/^#([0-9a-f]{6})$/i.exec(c||'');if(!m)return 0;const v=parseInt(m[1],16),r=v>>16,g=v>>8&255,b=v&255;
+  return (Math.max(r,g,b)-Math.min(r,g,b))/255;
+}
+function planFor(card){
+  if(spawnPlan.has(card))return spawnPlan.get(card);
+  const {sets}=ordering.get(card), shapes=sets[0], svg=shapes[0].ownerSVGElement;
+  const box=shapes.map(e=>{const b=e.getBBox();return {x:b.x+b.width/2,y:b.y+b.height/2,b};});
+  const mode=card.dataset.mode;
+  // root: the most vivid shape (for the staircase, its front-left ground tile, so it can stack up)
+  let root=0;
+  if(mode==='stack')root=box.reduce((m,b,i)=>b.b.x<box[m].b.x-1||(Math.abs(b.b.x-box[m].b.x)<1&&b.b.y>box[m].b.y)?i:m,0);
+  else{let best=-1;shapes.forEach((e,i)=>{const v=vivid(e)-box[i].x*1e-5;if(v>best){best=v;root=i;}});}
+  // grow a tree outward: every shape hangs from the nearest shape already placed
+  const parent=new Array(shapes.length).fill(-1),depth=new Array(shapes.length).fill(0),placed=[root],left=new Set(shapes.keys());left.delete(root);
+  while(left.size){let bi=-1,bp=-1,bd=1e18;
+    for(const i of left)for(const j of placed){const d=(box[i].x-box[j].x)**2+(box[i].y-box[j].y)**2;if(d<bd){bd=d;bi=i;bp=j;}}
+    parent[bi]=bp;depth[bi]=depth[bp]+1;placed.push(bi);left.delete(bi);}
+  const maxD=Math.max(1,...depth);
+  // guide lines and links: everything drawn that isn't a shape
+  const isGuide=n=>!n.closest('.el,defs,mask,clipPath')&&n.tagName!=='g';
+  const guides=[...card.querySelectorAll('.pc-art > svg path, .pc-art > svg line')].filter(isGuide);
+  const r=box[root];
+  const plan={sets,parent,depth,maxD,root,box,guides:guides.map(g=>{const b=g.getBBox();
+    const fromL=r.x<b.x+b.width/2, fromT=r.y<b.y+b.height/2;   // grow away from the root
+    return {g,from:`inset(${fromT?0:100}% ${fromL?100:0}% ${fromT?100:0}% ${fromL?0:100}%)`};})};
+  spawnPlan.set(card,plan);return plan;
+}
+const spawning=new Set();
+function spawn(card){
+  if(still.matches||card.classList.contains('arrived')||!card.classList.contains('pcard'))return;
+  const P=planFor(card), row=card.parentElement, idx=[...row.children].filter(c=>c.classList.contains('pcard')).indexOf(card);
+  const t0=(narrow.matches?0:idx*.32)*1000, D=950, step=Math.max(60,Math.min(220,1050/P.maxD));
+  const anims=[];
+  P.sets.forEach(set=>set.forEach((el,i)=>{
+    const d=t0+P.depth[i]*step;
+    if(i===P.root){
+      anims.push(el.animate([{translate:'0px 7px'},{translate:'0px 0px'}],{duration:D,delay:t0,easing:EO,fill:'backwards'}));
+    }else{
+      const a=P.box[P.parent[i]],b=P.box[i];
+      anims.push(el.animate([{translate:`${(a.x-b.x).toFixed(2)}px ${(a.y-b.y).toFixed(2)}px`},{translate:'0px 0px'}],{duration:D,delay:d,easing:EO,fill:'backwards'}));
+    }
+    anims.push(el.animate([{opacity:0,offset:0},{opacity:0,offset:.12,easing:SINE},{opacity:1,offset:.5},{opacity:1,offset:1}],{duration:D,delay:i===P.root?t0:d,fill:'backwards'}));
+    if(card.dataset.mode==='rise'){el.style.transformBox='fill-box';el.style.transformOrigin='50% 100%';
+      anims.push(el.animate([{scale:'1 .42'},{scale:'1 1'}],{duration:D*1.15,delay:i===P.root?t0:d,easing:EO,fill:'backwards'}));}
+  }));
+  for(const {g,from} of P.guides)anims.push(g.animate([{clipPath:from,opacity:.0},{clipPath:'inset(0% 0% 0% 0%)',opacity:1}],
+    {duration:step*P.maxD+D*.7,delay:t0+step*.6,easing:'cubic-bezier(.33,.0,.2,1)',fill:'backwards'}));
+  // the card's text follows the drawing, line by line
+  [...card.querySelectorAll('.pc-copy > *')].forEach((e,j)=>e.style.setProperty('--d',((t0+step*Math.min(P.maxD,3)+j*110)/1000).toFixed(3)+'s'));
+  card.dataset.spawn='1';spawning.add(card);
+  Promise.all(anims.map(a=>a.finished.catch(()=>{}))).then(()=>{spawning.delete(card);delete card.dataset.spawn;});
+  card._spawn=anims;
+}
+function settleSpawn(card){(card._spawn||[]).forEach(a=>{try{a.finish();}catch(e){}});card._spawn=null;}
+if(!still.matches)root.classList.add('spawn');
+const entrance = new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(!entry.isIntersecting)continue;
+    const el=entry.target;
+    if(entry.boundingClientRect.top<innerHeight*.28)el.classList.add('arrived');
+    spawn(el);el.classList.add('in');entrance.unobserve(el);
+  }
+},{rootMargin:'0px 0px 64px 0px'});
+for(const el of [head,...cards]){
+  if(still.matches)el.classList.add('in');
+  else entrance.observe(el);
+}
+
+/* The cost drawing is a five-step staircase. Each tile has a side, a top
+   and one vertical edge. Keep its actual SVG coordinates until it folds. */
+const C30=Math.sqrt(3)/2, IS=.4635;
+const OUT={tile:44.8,S:134.4,th:6.85,rHex:.571,rTop:.415,hTop:33.4,fig:1.627/(134.4/128.6)};
+const track=document.createElement('div'), stage=document.createElement('div');
+const cv=document.createElement('canvas'), ctx=cv.getContext('2d');
+track.setAttribute('aria-hidden','true');
+track.className='fin-track';stage.className='fin-stage';cv.className='fin-cv';
+stage.append(cv);track.append(stage);document.body.append(track);
+let K=1, OX=0, OY=0;
+const toS=([x,y,z])=>[OX+C30*(x-z)*K, OY+(IS*(x+z)-y)*K];
+const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function color(a,b,q) {
+  return `rgb(${Math.round(lerp(a[0],b[0],q))},${Math.round(lerp(a[1],b[1],q))},${Math.round(lerp(a[2],b[2],q))})`;
+}
+const vb=svg.viewBox.baseVal;
+const tiles=ordering.get(c5).sets[0].map((el,i)=>{
+  const paths=[...el.querySelectorAll('path')], top=paths[1].getBBox();
+  const points=paths.map(el=>el.getAttribute('d').match(/-?[\d.]+/g).map(Number));
+  return {i,u:top.x+top.width/2,v:top.y+top.height/2,w:top.width,points,
+          fills:paths.slice(0,2).map(p=>hex(p.getAttribute('fill'))),stroke:hex(paths[1].getAttribute('stroke'))};
+});
+const scaleSVG=tiles[0].w/(2*C30*OUT.tile);
+const halfW=C30*OUT.tile, halfH=IS*OUT.tile;
+const sideH=OUT.th;
+// The two back wings retract along opposite isometric axes. No nearest-cell
+// search, no depth-sort changes midway through a move.
+function prepareTiles(){
+  const columns = new Map(), bases=[];
+  for(const t of tiles){
+    t.col=Math.round((t.u-vb.x-vb.width/2)/(t.w/2));
+    if(!columns.has(t.col))columns.set(t.col,[]);
+    columns.get(t.col).push(t);
+    for(const points of t.points)for(let i=0;i<points.length;i+=2){
+      points[i]=(points[i]-vb.x-vb.width/2)/scaleSVG;
+      points[i+1]=(points[i+1]-vb.y-vb.height/2)/scaleSVG;
+    }
+  }
+  for(const list of columns.values()){
+    let prev=null,base;
+    for(const tile of list.sort((a,b)=>b.v-a.v)){
+      if(!prev||prev.v-tile.v>13){base=tile;bases.push(base);tile.layer=0;}
+      else tile.layer=prev.layer+1;
+      tile.base=base;base.high=tile.layer;prev=tile;
+    }
+  }
+  const rear=Math.min(...bases.map(b=>b.v));
+  for(const t of tiles){
+    const rowIndex=Math.round((t.base.v-rear)/(halfH*scaleSVG));
+    const a=(rowIndex+t.col)/2,b=(rowIndex-t.col)/2;
+    t.row=rowIndex;
+    t.x=halfW*t.col;t.y=halfH*(rowIndex-2)-sideH/2;
+    t.dx=(Math.max(-a,0)-Math.max(-b,0))*halfW;
+    t.dy=(Math.max(-a,0)+Math.max(-b,0))*halfH;
+    t.extra=!!t.dy||t.layer<t.base.high;
+    t.delay=(t.col+4)*.009;
+  }
+  tiles.sort((a,b)=>a.row-b.row||a.layer-b.layer||a.i-b.i);
+}
+prepareTiles();
+const targetShapes=[
+  [-halfW,sideH,-halfW,0,0,-halfH,halfW,0,halfW,sideH,0,halfH+sideH],
+  [-halfW,0,0,-halfH,halfW,0,0,halfH],
+  [0,halfH,0,halfH+sideH]
+];
+const gridColors=[hex('#EEE8FF'),hex('#E8DFFF')], gridEdge=hex('#8B5CF6');
+function drawFold(q){
+  const align=ease(0,.46,q), tint=ease(.03,.91,q);
+  const retract=ease(.13,.96,q), cover=1-ease(.78,.97,q);
+  const stroke=lerp(K/scaleSVG,1,align);
+  ctx.lineWidth=stroke;ctx.lineJoin='round';
+  for(const tile of tiles){
+    if(tile.extra&&!cover)continue;
+    const settle=ease(tile.delay,.57+tile.delay,q);
+    const x=tile.x+tile.dx*retract;
+    const y=tile.y+tile.dy*retract-tile.layer*sideH*(1-settle);
+    ctx.globalAlpha=tile.extra?cover:1;
+    ctx.strokeStyle=color(tile.stroke,gridEdge,tint);
+    for(let j=0;j<3;j++){
+      const src=tile.points[j], dst=targetShapes[j];
+      ctx.beginPath();
+      for(let k=0;k<dst.length;k+=2){
+        const px=OX+K*lerp(src[k],x+dst[k],align);
+        const py=OY+K*lerp(src[k+1],y+dst[k+1],align);
+        if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      }
+      if(j<2){
+        ctx.closePath();ctx.fillStyle=color(tile.fills[j],gridColors[j],tint);ctx.fill();
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+const PAL = { beige: { sq: { top: '#E8DFFF', side: '#EEE8FF', stroke: '#8B5CF6' }, hex: { top: '#EDE2FF', side: '#E2D0FF', stroke: '#863CEF' },
+    top: { top: '#E2D0FF', side: '#D8C1FE', side2: '#CFB3FD', stroke: '#863CEF' }, mark: '#863CEF' },
+  dark: { sq: { top: '#3F1B71', side: '#2B0E54', stroke: '#6A3EB0' }, hex: { top: '#45207C', side: '#2B0E54', stroke: '#683EAA' },
+    top: { top: ['#804DC7', '#5520A0'], side: '#481C88', side2: '#3D1478', stroke: '#8945E9' }, mark: '#D5B8FF' } };
+const hx = hex;
+const mixHex = (a, b, t) => { const A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const mixAny = (a, b, t) => Array.isArray(a) || Array.isArray(b) ? [0, 1].map(i => mixHex(Array.isArray(a) ? a[i] : a, Array.isArray(b) ? b[i] : b, t)) : mixHex(a, b, t);
+const mixCol = (a, b, t) => { const o = {}; for (const k in a) o[k] = mixAny(a[k], b[k] || b.side, t); return o; };
+const palAt = d => ({ sq: mixCol(PAL.beige.sq, PAL.dark.sq, d), hex: mixCol(PAL.beige.hex, PAL.dark.hex, d), top: mixCol(PAL.beige.top, PAL.dark.top, d), mark: mixHex(PAL.beige.mark, PAL.dark.mark, d) });
+function drawPrism(poly, yTop, h, col, alpha = 1, grid = 0) {
+  const top = poly.map(([x, z]) => toS([x, yTop, z])), bot = poly.map(([x, z]) => toS([x, yTop - h, z])); let area = 0;
+  for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.strokeStyle = col.stroke;
+  if (h > .05) for (let i = 0; i < poly.length; i++) { const j = (i + 1) % poly.length, ex = poly[j][0] - poly[i][0], ez = poly[j][1] - poly[i][1];
+    if (Math.hypot(ex, ez) < .01) continue;
+    const nx = area > 0 ? ez : -ez, nz = area > 0 ? -ex : ex; if (nx + nz <= 1e-6) continue;
+    ctx.beginPath(); ctx.moveTo(...top[i]); ctx.lineTo(...top[j]); ctx.lineTo(...bot[j]); ctx.lineTo(...bot[i]); ctx.closePath();
+    ctx.fillStyle = (col.side2 && nx - nz > 0) ? col.side2 : col.side; ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); top.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
+  if (Array.isArray(col.top)) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; top.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, col.top[0]); g.addColorStop(1, col.top[1]); ctx.fillStyle = g; }
+  else ctx.fillStyle = col.top;
+  ctx.fill(); ctx.stroke();
+  if (grid > .001) { const hs = OUT.S / 2, L = (a, b) => { const A = toS(a), B = toS(b); ctx.moveTo(...A); ctx.lineTo(...B); };
+    ctx.globalAlpha = alpha * grid; ctx.beginPath();
+    for (const k of [-1, 1]) { const o = k * OUT.S / 6; L([-hs, yTop, o], [hs, yTop, o]); L([o, yTop, hs], [o, yTop, -hs]); }
+    ctx.stroke(); }
+  ctx.restore();
+}
+const sqPoly = (c, hs) => [[c[0] - hs, c[1] - hs], [c[0] + hs, c[1] - hs], [c[0] + hs, c[1] + hs], [c[0] - hs, c[1] + hs]];
+const hexPoly = r => [30, 90, 150, 210, 270, 330].map(a => [r * Math.cos(a * Math.PI / 180), r * Math.sin(a * Math.PI / 180)]);
+const MARK = ['M15.5 21.7L41.1 26.4L34.5 10.4L15.5 21.7Z', 'M38.6 32.1L12.9 27.4L19.6 43.5L38.6 32.1Z', 'M75.1 14.7L43.8 9.0L53.2 31.8L26.3 47.9L57.5 53.6L84.6 37.6L75.1 14.7Z'].map(d => new Path2D(d));
+function drawMark(p, k, col, alpha) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(p[0], p[1]); ctx.scale(k, k); ctx.translate(-48.75, -31.3); ctx.fillStyle = col; MARK.forEach(m => ctx.fill(m)); ctx.restore(); }
+
+/* These are fractions of the scroll distance between the card and the slot.
+   Overlap the last part of each gesture with the beginning of the next. */
+const T={
+  shift:[.012,.362], clear:[0,.174], borders:[.022,.216], fold:[.157,.517],
+  zoom:[.17,.738], join:[.511,.599], hex:[.552,.724], rise:[.670,.824],
+  mark:[.745,.855], night:[.445,.808], heading:[.726,.934]
+};
+const phase=(range,p)=>ease(range[0],range[1],p);
+const hs=OUT.S/2;
+const square=[[hs,hs],[0,hs],[-hs,hs],[-hs,-hs],[0,-hs],[hs,-hs]];
+const base=hexPoly(OUT.rHex*OUT.S);
+function drawPlatform(p,night){
+  const seams=1-phase(T.join,p), morph=phase(T.hex,p);
+  const rise=phase(T.rise,p), logo=phase(T.mark,p);
+  // Let the background darken slightly ahead of the top face, so the
+  // silhouette stays legible at the midpoint of the colour change.
+  const pal=palAt(ease(.485,1,night));
+  const top=sideH/2+Math.sin(morph*Math.PI)*3.2;
+  OY+=14*K*rise;
+  if(!morph){
+    drawPrism(sqPoly([0,0],hs),top,sideH,pal.sq,1,seams);
+    if(seams>0){
+      ctx.save();ctx.globalAlpha=seams;ctx.strokeStyle=pal.sq.stroke;ctx.lineWidth=1;
+      ctx.beginPath();
+      for(const d of [-OUT.S/6,OUT.S/6])for(const [x,z] of [[hs,d],[d,hs]]){
+        ctx.moveTo(...toS([x,top,z]));ctx.lineTo(...toS([x,top-sideH,z]));
+      }
+      ctx.stroke();ctx.restore();
+    }
+    return;
+  }
+  const plate=square.map(([x,z],i)=>[lerp(x,base[i][0],morph),lerp(z,base[i][1],morph)]);
+  drawPrism(plate,top,sideH,mixCol(pal.sq,pal.hex,morph));
+  if(!rise)return;
+  const h=OUT.hTop*rise;
+  const cap=hexPoly(OUT.rTop*OUT.S*lerp(.77,1,1-(1-rise)**2));
+  drawPrism(cap,top+h,h,pal.top,ease(0,.29,rise));
+  if(!logo)return;
+  const [x,y]=toS([0,top+h,0]);
+  drawMark([x,y-5*K*(1-logo)],K/OUT.fig*(.93+.07*logo),pal.mark,logo);
+}
+
+const trims=document.createElement('div');
+trims.className='fin-trims';trims.setAttribute('aria-hidden','true');
+row.appendChild(trims);
+const rules=Array.from({length:6},(_,i)=>{
+  const el=document.createElement('i');el.className=i<2?'h':'v';trims.appendChild(el);
+  el.style.transformOrigin=i<2?(i?'right':'left'):(i%2?'top':'bottom');
+  return el;
+});
+rules[0].style.top=rules[1].style.bottom='-1px';
+const copy=[c4,c5].flatMap(c=>[...c.querySelectorAll('.pc-copy > *')]);
+const fourth=ordering.get(c4);
+const topSurface=query('[data-dgx=problem]>.dgx-container'), bottomSurface=null;
+const gutters=[...document.querySelectorAll('[data-dgx=problem]>.dgx-gutter,[data-dgx=dark-top]>.dgx-gutter')];
+const lastGutters=[...document.querySelectorAll('#hiwx>.dgx-gutter')];
+const howFill=[...how.querySelectorAll('.hw-top,.hw-pane,.hw-checker-b')];
+const howInk=[...how.querySelectorAll('.hw-copy h2,.hw-copy p')];
+const howArt=[...how.querySelectorAll('.hw-pane canvas,.hw-grain')];
+const adv=null;
+const gap=null;
+const paper=hex('#F9F6F0'),violet=hex('#6A548E'),nightBlue=hex('#090014');
+const ruleLight=hex('#E6E2DD'),ruleDark=hex('#1C1230');
+const surface=k=>k<.5?color(paper,violet,k*2):color(violet,nightBlue,k*2-1);
+
+let painted=-1,exiting=-1;
+/* Change the background and border of the adjacent surfaces directly. Other
+   sections retain their own palette, including their independent transitions. */
+function shade(k,leave){
+  if(k===painted&&leave===exiting)return;
+  const d=k*(1-leave), bg=surface(d);
+  document.body.style.backgroundColor=$dark.style.backgroundColor=storyEl.style.backgroundColor=bg;
+  if(k!==painted){
+    const fill=surface(k),line=color(ruleLight,ruleDark,k);
+    topSurface.style.backgroundColor=fill;
+    for(const g of gutters){g.style.backgroundColor=fill;g.style.borderColor=line;g.style.setProperty('--line',line);}
+    painted=k;
+  }
+  if(leave!==exiting){
+    const dark=1-leave,fill=surface(dark),line=color(ruleLight,ruleDark,dark);
+    for(const g of lastGutters){g.style.backgroundColor=fill;g.style.borderColor=line;g.style.setProperty('--line',line);}
+    for(const el of howFill)el.style.backgroundColor=fill;
+    how.style.setProperty('--line',line);
+    how.style.setProperty('--checker',color(hex('#EFEAE2'),hex('#0F091B'),dark));
+    const inkK=ease(.22,.78,dark);   // type glides from light-on-dark to dark-on-light with the background, never flips
+    how.style.setProperty('--lilac',color(hex('#20192B'),hex('#D9BEFF'),inkK));
+    how.style.setProperty('--crumb',color(hex('#392355'),hex('#735997'),inkK));
+    for(const el of howInk)el.style.color=el.tagName==='H2'?(inkK>.999?'':color(hex('#20192B'),hex('#FFFFFF'),inkK)):'';
+    const fade=ease(.14,1,dark);
+    for(const el of howArt)el.style.opacity=(fade*(el.tagName==='CANVAS'?1:.05)).toFixed(3);
+    exiting=leave;
+  }
+}
+function clearShade(){
+  for(const el of [document.body,$dark,storyEl,topSurface,...gutters,...lastGutters,...howFill])el.style.backgroundColor='';
+  for(const el of [...gutters,...lastGutters])el.style.borderColor='';
+  for(const el of [...gutters,...lastGutters,how])el.style.removeProperty('--line');
+  for(const key of ['--checker','--lilac','--crumb'])how.style.removeProperty(key);
+  for(const el of howInk)el.style.color='';
+  for(const el of howArt)el.style.opacity='';
+  painted=exiting=-1;
+}
+
+/* Geometry is read after a real size/font change, never sampled from the
+   moving SVG. The unmoving card and its aspect ratio define the source. */
+let L=null,scheduled=0,dirty=true,lastTime=0,p=0,mid=0,previous=-1,lastY=scrollY,lv=0,lvInit=false;
+let crumbAt=0,crumbPad=40,passed=null,exitAt=0,exitSpan=1;
+const flow=location.hash!=='#static';
+function measure(){
+  dirty=false;
+  const y=scrollY, vh=innerHeight, vw=root.clientWidth;
+  const title=howTitle.getBoundingClientRect();
+  const first=crumbs.firstElementChild, last=crumbs.lastElementChild;
+  const textWidth=last.offsetLeft+last.offsetWidth-first.offsetLeft;
+  crumbAt=title.bottom+y;
+  crumbPad=Math.max(40,(crumbs.clientWidth-textWidth)/2);
+  exitAt=how.querySelector('.hw-hiw').getBoundingClientRect().bottom+y-.02*vh;   // once How it works has left the screen
+  exitSpan=Math.min(620,vh*.62);
+  passed=null;
+  if(!flow||narrow.matches||still.matches||!ctx||vh<520){
+    if(L){restore();clearShade();L=null;}
+    return;
+  }
+  const rect=c5.getBoundingClientRect(), left=c4.getBoundingClientRect();
+  const box=row.getBoundingClientRect(), target=slot.getBoundingClientRect();
+  const {width,height}=art.getBoundingClientRect();
+  const svgScale=Math.min(width/vb.width,height/vb.height);
+  if(!svgScale||!target.height)return;
+  const fromX=rect.left+rect.width/2;
+  const fromY=rect.top+y+art.offsetTop+vb.height*svgScale/2;
+  const fit=vh-(box.bottom+y-fromY)-24;
+  const pin=Math.round(clamp(fit,Math.max(52,vb.height*svgScale/2+8),vh*.27));
+  const land=pin;
+  const k0=svgScale*scaleSVG,k1=clamp(1.5*k0,.97,1.34);
+  const below=(OUT.rHex*OUT.S*(.5+C30)*IS+sideH/2+14)*k1+44;
+  // catch: the page's motion eases to a stop over easeIn px, travelling ease/2 more; release: from rest back to
+  // the page's speed over ramp px, travelling ramp/3 — so the stage sticks ease/2 lower, and lets go ramp/3 sooner
+  let span=1200,easeIn=108,ramp=.215*vh,start=0,finish=0;
+  for(let it=0;it<3;it++){
+    easeIn=Math.min(108,.15*span);ramp=Math.min(.235*span,.215*vh);
+    start=fromY-(pin+easeIn/2);finish=target.bottom+y-below-(land-ramp/3);
+    span=Math.max(1,finish-start);
+  }
+  const cw=Math.ceil(Math.max(350,width*1.22)/2)*2, ch=248;
+  const dpr=Math.min(devicePixelRatio||1,2);
+  L={start,span,fromX,pin,land,vw,vh,cw,ch,k0,k1,easeIn,ramp};
+  // This layer follows native scrolling before and after the pinned segment.
+  track.style.top=(fromY-ch/2)+'px';track.style.height=(span+ch)+'px';
+  stage.style.top=(pin+easeIn/2-ch/2)+'px';stage.style.height=ch+'px';
+  cv.style.width=cw+'px';cv.style.height=ch+'px';cv.style.marginLeft=(-cw/2)+'px';
+  if(cv.width!==Math.round(cw*dpr))cv.width=Math.round(cw*dpr);
+  if(cv.height!==Math.round(ch*dpr))cv.height=Math.round(ch*dpr);
+  [left.left,left.right-1,rect.left,rect.right-1].forEach((x,i)=>rules[i+2].style.left=(x-box.left)+'px');
+  previous=-1;
+}
+function restore(){
+  row.classList.remove('fin-x','fin-gone');
+  for(const card of [c4,c5]){
+    problemHover.get(card)?.fade(1);
+    card.style.removeProperty('--card-wash');
+  }
+  for(const line of copy){line.style.opacity='';line.style.transform='';}
+  for(const set of fourth.sets)for(const e of set){e.style.opacity='';e.style.translate='';}
+  heading.style.opacity=heading.style.translate='';
+  art.style.translate=spot.style.translate='';
+  art.style.visibility=spot.style.visibility='';
+  track.style.visibility='hidden';
+  previous=-1;
+}
+function releaseCards(q){
+  if(q===0){
+    if(row.classList.contains('fin-x'))restore();
+    return;
+  }
+  const gain=1-ease(0,.091,q);
+  for(const card of [c4,c5])problemHover.get(card)?.fade(gain);
+  if(!row.classList.contains('fin-x')){
+    for(const card of [c4,c5]){entrance.unobserve(card);settleSpawn(card);card.classList.add('in','arrived');}
+    row.classList.add('fin-x');
+  }
+  if(q>=T.borders[1]&&previous>=T.borders[1])return;
+  row.classList.toggle('fin-gone',q>=T.borders[1]);
+  // Clear the words promptly on a fast flick so they never pass through the chart.
+  const textProgress=Math.max(q,(scrollY-L.start)/L.span-.025);
+  const clear=phase(T.clear,q);
+  copy.forEach((el,i)=>{
+    const delay=[.026,.018,.009,.021,.012,.002][i];
+    const a=ease(delay,delay+.108,textProgress);
+    el.style.opacity=(1-a).toFixed(3);el.style.transform=`translateY(${(-7*a).toFixed(2)}px)`;
+  });
+  for(const card of [c4,c5])card.style.setProperty('--card-wash',(1-clear).toFixed(3));
+  for(const set of fourth.sets)set.forEach((e,i)=>{
+    const a=ease(0,.62,fraction(...T.clear,q)-(1-fourth.rank[i])*.38);
+    e.style.opacity=(1-a).toFixed(3);e.style.translate=`0 ${(-10*a).toFixed(2)}px`;
+  });
+  const border=phase(T.borders,q);
+  rules.forEach((el,i)=>el.style.transform=i<2?`scaleX(${1-border})`:`scaleY(${1-border})`);
+}
+function draw(q,y,night){
+  if(q===previous&&!(q>0&&q<.105))return;
+  if(previous<0||previous<T.borders[1]||q<T.borders[1])releaseCards(q);
+  const reveal=phase(T.heading,q);
+  if(previous<0||reveal!==phase(T.heading,previous)){
+    heading.style.opacity=reveal.toFixed(3);
+    heading.style.translate='0 '+((1-reveal)*16).toFixed(2)+'px';
+  }
+  previous=q;
+  if(q<=0)return;
+  const {pin,land,fromX,start,span,vw,cw,ch,k0,k1}=L;
+  const x=lerp(fromX,vw/2,phase(T.shift,q));
+  // Match the velocity of the page at both ends of the sticky interval.
+  // Match the velocity of the page at both ends of the sticky interval, and never move against it.
+  const {easeIn,ramp}=L;
+  const catchUp=d=>d<easeIn?d-d*d/(2*easeIn):easeIn/2;
+  const leaving=clamp(1-(1-q)*span/ramp);
+  const dy=-catchUp(q*span)-ramp*leaving**3/3;
+  // Move the real SVG through the first part of the arc so a live spotlight
+  // settles on the original drawing before the identical canvas paths take over.
+  if(q<.105){
+    track.style.visibility='hidden';art.style.visibility=spot.style.visibility='';
+    art.style.translate=spot.style.translate=`${x-fromX}px ${Math.max(0,y-start)+dy}px`;
+    return;
+  }
+  art.style.visibility=spot.style.visibility='hidden';
+  track.style.visibility='visible';
+  cv.style.transform=`translate3d(${x-vw/2}px,${dy}px,0)`;
+  K=lerp(k0,k1,phase(T.zoom,q));
+  OX=cw/2;OY=ch/2;
+  ctx.setTransform(cv.width/cw,0,0,cv.height/ch,0,0);ctx.clearRect(0,0,cw,ch);
+  if(q<T.fold[1])drawFold(fraction(...T.fold,q));
+  else drawPlatform(q,night);
+}
+function frame(now){
+  scheduled=0;
+  const refresh=dirty;
+  if(refresh)measure();
+  const y=scrollY;
+  if((y>crumbAt)!==passed){
+    passed=y>crumbAt;
+    crumbs.classList.toggle('past',passed);
+    crumbs.style.paddingLeft=narrow.matches?'':(passed?40:crumbPad)+'px';
+  }
+  if(!L)return;
+  const goal=clamp((y-L.start)/L.span);
+  // A short, time-based response smooths individual wheel ticks. A jump to
+  // another section or a restored position resolves immediately.
+  const dt=lastTime?clamp(now-lastTime,0,50):16.67;
+  const jump=refresh||Math.abs(y-lastY)>innerHeight*1.5;
+  lastY=y;
+  if(jump){p=mid=goal;}
+  else{
+    // Bound the distance as well as the time lag on touchpads and Page Down.
+    const cap=.23;
+    mid=clamp(mid,goal-cap,goal+cap);p=clamp(p,goal-cap,goal+cap);
+    const a=1-Math.exp(-dt/31);
+    mid=lerp(mid,goal,a);p=lerp(p,mid,a);
+    if(Math.abs(goal-p)<.0006&&Math.abs(goal-mid)<.0006)p=mid=goal;
+  }
+  // not tied to the scroll: once How it works has left the screen the change plays by itself (~1.3 s), and back
+  const lvGoal=y>=exitAt?1:0;if(!lvInit||jump){lv=lvGoal;lvInit=true;}lv=lvGoal>lv?Math.min(lvGoal,lv+dt/1300):Math.max(lvGoal,lv-dt/1300);
+  const night=phase(T.night,p),leave=lv*lv*(3-2*lv);
+  draw(p,y,night);shade(night,leave);
+  if(p!==goal||mid!==goal||lv!==lvGoal){lastTime=now;kick();}else lastTime=0;
+}
+function kick(){if(!scheduled)scheduled=requestAnimationFrame(frame);}
+function invalidate(){dirty=true;kick();}
+addEventListener('scroll',kick,{passive:true});
+addEventListener('resize',invalidate);
+addEventListener('pageshow',invalidate);
+narrow.addEventListener('change',()=>{delays();invalidate();});
+still.addEventListener('change',()=>{
+  if(still.matches)for(const el of [head,...cards])el.classList.add('in');
+  invalidate();
+});
+const observer=new ResizeObserver(invalidate);
+for(const el of [$stack,row,slot,$dark,document.body])observer.observe(el);
+document.fonts.ready.then(invalidate);
+frame(performance.now());
+})();
 }catch(e){console.error("[dgx]",e);}
