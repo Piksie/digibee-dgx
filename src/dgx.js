@@ -1,4 +1,4 @@
-/*! DGX sections for digibee.com (Webflow) — v0.3.1
+/*! DGX sections for digibee.com (Webflow) — v0.4.0
  * Runs only where a [data-dgx="story"] wrapper exists. In the Webflow Designer custom code does not run,
  * so the sections stay static there; on the published page this adds the motion.
  * Webflow layers keep their own #DGX / … classes; this script adds short internal aliases
@@ -262,7 +262,9 @@ const RAMP_FILL = ['#F9F6F0', '#FAF7F4', '#F9F6F7', '#F6F1F8', '#EDE2FF', '#E3D2
     if(last)queue();
   },{rootMargin:'64px 0px'});
   HOV.forEach(h=>io.observe(h.el));
-  addEventListener('pointermove',e=>{if(e.pointerType!=='touch'){last={x:e.clientX,y:e.clientY};queue();}},{passive:true});
+  const hoverOK=matchMedia('(min-width:992px) and (hover:hover)');
+  addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&hoverOK.matches){last={x:e.clientX,y:e.clientY};queue();}},{passive:true});
+  hoverOK.addEventListener('change',()=>{last=null;HOV.forEach(h=>h.reset());queue();});
   addEventListener('scroll',()=>{if(last)queue();},{passive:true});
   const refresh=()=>{HOV.forEach(h=>h.reset());if(last)queue();};
   addEventListener('resize',refresh);document.fonts.ready.then(refresh);
@@ -460,6 +462,13 @@ st.textContent = `#hiwx{--page:#090014;--line:#1C1230;--muted:#533D73;--crumb:#7
 @media (max-width:991px){#hiwx .hw-copy h2{font-size:26px;line-height:1.3}}
 @media (max-width:991px){#hiwx .hw-copy p{font-size:15px}}
 @media (max-width:991px){#hiwx .hw-cap{left:16px;bottom:14px;max-width:calc(100% - 32px)}}
+#hiwx{--sp:clamp(24px,7vw,104px)}
+#hiwx .hw-slot{display:none}
+@media (max-width:991px){#hiwx .hw-top{display:none}#hiwx .hw-hiw{padding:0}#hiwx .hw-cols{display:block}#hiwx .hw-texts{padding-top:0!important;border:0;border-top:1px solid var(--line)!important}
+#hiwx .hw-copy{height:auto!important;min-height:0!important;padding:36px var(--sp) 0!important;gap:20px!important;justify-content:flex-start}
+#hiwx .hw-slot{display:block;position:relative;margin:0 calc(-1 * var(--sp));height:clamp(340px,96vw,540px);background:#090014 0 0/100% 100% no-repeat;border-top:1px solid var(--line)}
+#hiwx .hw-slot>.hw-pane{align-self:stretch!important;justify-self:stretch!important;position:absolute!important;inset:0!important;top:0!important;height:auto!important;min-height:0!important;border:0!important;z-index:1}}
+@media (max-width:767px){#hiwx .hw-copy h2{font-size:22px;line-height:1.3}#hiwx .hw-copy p{font-size:14.5px}}
 @media (max-width:991px){#hiwx .hw-cap b{font-size:15px}}
 @media (max-width:991px){.hw-cap span{font-size:13px}}
 #hiwx .hw-hiw{padding:0}
@@ -642,14 +651,36 @@ for(const k in SHAPES){SHAPES[k].pa=flatten(SHAPES[k].a);SHAPES[k].pb=flatten(SH
 {const d=SHAPES.dl,cx=d.O[0],m=p=>[2*cx-p[0],p[1]];SHAPES.dr={O:d.O.slice(),tip:m(d.tip),pa:d.pa.map(m),pb:d.pb.map(m)};}
 const CURS={
   dw:{sh:'up',col:['#9d58ff','#863cef'],box:[-181,21,181.9,34.5],bg:'#863cef',fg:'#ffffff',lines:['DIGITAL WORKER'],tx:10.8},
-  ba:{sh:'up',col:['#aa8ed1','#8e70b8'],box:[-206.1,25,205.1,37],bg:'#aa8ed1',fg:'#13012c',lines:['BUSINESS ANALYST'],tx:11.5},
-  ia:{sh:'dl',col:['#aa8ed1','#8e70b8'],box:[35,-56,149.7,62],bg:'#aa8ed1',fg:'#13012c',lines:['INTEGRATION','ARCHITECT'],tx:10.9},
+  ba:{sh:'ul',col:['#aa8ed1','#8e70b8'],box:[35.5,25,205.1,37],bg:'#aa8ed1',fg:'#13012c',lines:['BUSINESS ANALYST'],tx:11.5},
+  ia:{sh:'dl',col:['#aa8ed1','#8e70b8'],box:[35,-56,149.7,62],bg:'#aa8ed1',fg:'#13012c',lines:['ENTERPRISE','ARCHITECT'],tx:10.9},
   ie:{sh:'ul',col:['#aa8ed1','#8e70b8'],box:[35.5,25,149.7,62],bg:'#aa8ed1',fg:'#13012c',lines:['INTEGRATION','ENGINEER'],tx:10.8},
 };
 const FONT_LBL='700 19.5px "Geist Mono", monospace';
+const LBL_PAD=9.5, LBL_LH=22.8, LBL_MC=document.createElement('canvas').getContext('2d');let LBL_GEN=0;
+if(document.fonts)document.fonts.ready.then(()=>{LBL_GEN++;});
+function fitLabel(c){if(c._gen===LBL_GEN)return;LBL_MC.font=FONT_LBL;if('letterSpacing' in LBL_MC)LBL_MC.letterSpacing='-0.33px';
+  const cap=LBL_MC.measureText('H').actualBoundingBoxAscent||13.9;
+  const w=Math.max(...c.lines.map(s=>LBL_MC.measureText(s).width))+0.33;
+  const bw=Math.round((w+2*LBL_PAD)*10)/10, bh=Math.round((cap+(c.lines.length-1)*LBL_LH+2*LBL_PAD)*10)/10;
+  const b0=c.box0||(c.box0=c.box.slice());
+  c.box=[b0[0]<0?b0[0]+b0[2]-bw:b0[0], b0[1]<0?b0[1]+b0[3]-bh:b0[1], bw, bh];   // the edge beside the arrow stays put
+  c.cap=cap;c._gen=LBL_GEN;}
+function txtA(m,str,font,color,ls,x,y){
+  ctx.save();ctx.setTransform(dpr*SP.kx*m[0],dpr*SP.ky*m[1],dpr*SP.kx*m[2],dpr*SP.ky*m[3],dpr*(SP.ex+SP.kx*m[4]),dpr*(SP.ey+SP.ky*m[5]));
+  ctx.fillStyle=color;ctx.font=font;ctx.textBaseline='alphabetic';if('letterSpacing' in ctx)ctx.letterSpacing=ls;
+  ctx.fillText(str,x,y);ctx.restore();
+}
+// keep a cursor (arrow and label) inside the pane: on a narrow screen it slides in rather than being cut off
+function keepIn(c,sh,pos){if(!W)return pos;const ck=CURSOR_K,m=8;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const P=[];
+  for(const q of sh.pa)P.push(q);const [bx,by,bw,bh]=c.box;P.push([sh.O[0]+bx,sh.O[1]+by],[sh.O[0]+bx+bw,sh.O[1]+by+bh]);
+  for(const q of P){const lx=sh.tip[0]+(q[0]-sh.tip[0])*ck+pos[0]-sh.O[0],ly=sh.tip[1]+(q[1]-sh.tip[1])*ck+pos[1]-sh.O[1];
+    const X=SP.ex+SP.kx*lx,Y=SP.ey+SP.ky*ly;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);}
+  let dx=0,dy=0;if(x0<m)dx=m-x0;else if(x1>W-m)dx=W-m-x1;if(y0<m)dy=m-y0;else if(y1>Hh-m)dy=Hh-m-y1;
+  return dx||dy?[pos[0]+dx/SP.kx,pos[1]+dy/SP.ky]:pos;}
 function rectF(x,y,w,h,col){poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],true,false);ctx.fillStyle=col;ctx.fill();}
 function drawCursor(k,pos,alpha,press=0){
-  if(alpha<=0)return;const c=CURS[k],sh=SHAPES[c.sh];
+  if(alpha<=0)return;const c=CURS[k],sh=SHAPES[c.sh];fitLabel(c);pos=keepIn(c,sh,pos);
   ctx.save();ctx.globalAlpha*=alpha;
   pushSp(1,1,pos[0]-sh.O[0],pos[1]-sh.O[1]+(1-easeOut(alpha))*9);
   const ck=CURSOR_K;if(ck!==1)pushSp(ck,ck,sh.tip[0]*(1-ck),sh.tip[1]*(1-ck));
@@ -658,7 +689,7 @@ function drawCursor(k,pos,alpha,press=0){
   if(press>0)popSp();
   const [bx,by,bw,bh]=c.box,X=sh.O[0]+bx,Y=sh.O[1]+by;
   rectF(X,Y,bw,bh,c.bg);
-  c.lines.forEach((str,i)=>txt([1,0,0,1,X+c.tx,Y],str,FONT_LBL,c.fg,'-0.33px',0,c.lines.length===1?bh/2:8+11.4+22.8*i));
+  c.lines.forEach((str,i)=>txtA([1,0,0,1,X+LBL_PAD,Y],str,FONT_LBL,c.fg,'-0.33px',0,LBL_PAD+c.cap+LBL_LH*i));
   if(ck!==1)popSp();
   popSp();ctx.restore();
 }
@@ -1112,9 +1143,9 @@ const RW={line:4,next:5,half:0.5};
 const editCol=(S,f,h,w)=>{h=h||0;return mixCol(mixCol(S.ink,'#5a22b5',0.45*h),'#ffffff',(1-clamp(f||0))*Math.pow(w||0,4));};
 const GAP_B=0.045, GAP_D=0.08;                       // the gap between old text and a rewrite (fraction of a line)
 // where each person floats once their part is done (arrow-tip positions): just off the panel, clear of each other
-const PARK={ia:[466,498],dw:[292,503],ie:[548,768],ba:[300,815]};
+const PARK={ia:[548,632],dw:[258,700],ie:[468,728],ba:[352,806]};
 // beside the details panel (the brief has moved up above it)
-const PARKD={dw:[262,596],ie:[552,772]};
+const PARKD={dw:[258,700],ie:[468,728]};
 const bob=(t,ph)=>[1.6*Math.sin(t*1.05+ph),2.6*Math.sin(t*0.8+ph*1.7)];
 const MOVE=1.8;                                     // every glide to or from a resting spot
 const OPT={speed:112,min:0.65,max:1.2};             // slower, softer travel between items
@@ -1138,83 +1169,50 @@ const ED=[{k:1,s0:0.22,s1:0.68},{k:7,s0:0.30,s1:0.78},{k:8,s0:0.16,s1:0.58},{k:1
   SPEC.iaFrom=add(iaItems[0].a,[95,-95]);
   SPEC.ia=plan(iaItems,SPEC.iaFrom,1.3,OPT);
   SPEC.iaOut=SPEC.ia.end+0.4;
-  // 2. the digital worker: the goals (in from its own side); half a second; then off to its spot
-  const dwItems=BRIEF_LINES.slice(2).map((_,k)=>mk(k+2));dwItems[0].travel=2.0;
+  // 2. the digital worker writes the first two goals lines, then steps away to the lower left of the hex;
+  //    while it goes, the rest of the goals write themselves, quicker and quicker
+  const dwItems=[mk(2),mk(3)];dwItems[0].travel=2.0;
   SPEC.dwbFrom=add(dwItems[0].a,[-105,-92]);
   SPEC.dwb=plan(dwItems,SPEC.dwbFrom,SPEC.iaOut+0.55,OPT);
-  SPEC.dwOut=SPEC.dwb.end+0.5;
-  // 3. the integration engineer, half a second after: rewrites the third goals line from its start to its end,
+  SPEC.dwOut=SPEC.dwb.end+0.2;
+  SPEC.autoB=[];{let s=SPEC.dwOut+0.15;for(let i=4,k=0;i<BRIEF_LINES.length;i++,k++){const f=mk(i),d=f.dur*Math.max(0.3,0.82*Math.pow(0.74,k));
+    SPEC.autoB.push({i,s,d});s+=d+0.05;}SPEC.autoEnd=s;}
+  // 3. the business analyst, half a second after: rewrites the third goals line from its start to its end,
   //    snaps down to the next line and rewrites its first half; a beat; then off to its spot
   const L4=briefLineF(Lo,RW.line),L5=briefLineF(Lo,RW.next);
   SPEC.L4=L4;SPEC.L5=L5;SPEC.L5h=lerp2(L5.a,L5.b,RW.half);
-  SPEC.ieIn=SPEC.dwOut+0.5+0.5;
-  SPEC.ieFrom=add(L4.a,[150,150]);
-  SPEC.ieAt=SPEC.ieIn+2.0;
-  SPEC.e4a=SPEC.ieAt+0.3;SPEC.e4b=SPEC.e4a+wdur(L4.a,L4.b,SPEED_BRIEF*0.72);
+  SPEC.baIn=Math.max(SPEC.autoEnd+0.45,SPEC.dwOut+MOVE*0.6);
+  SPEC.baFrom=add(L4.a,[118,132]);
+  SPEC.baAt=SPEC.baIn+2.0;
+  SPEC.e4a=SPEC.baAt+0.3;SPEC.e4b=SPEC.e4a+wdur(L4.a,L4.b,SPEED_BRIEF*0.72);
   SPEC.e5a=SPEC.e4b+0.75;SPEC.e5b=SPEC.e5a+wdur(L5.a,SPEC.L5h,SPEED_BRIEF*0.72);
-  SPEC.ieOut=SPEC.e5b+0.4;
-  // 4. the business analyst, a beat after the engineer has left: drops in the three documents
+  SPEC.baOut=SPEC.e5b+0.4;
+  // 4. the integration engineer, a beat after the analyst has left: brings the context — the three documents
   const docItems=DOCS.map((_,i)=>{const c=docCenterF(Lo,i);return {kind:'doc',i,a:c,b:c,dur:0.5,after:0.18,travel:i===0?1.8:0.95};});
-  SPEC.baFrom=add(docItems[0].a,[-130,100]);
-  SPEC.ba=plan(docItems,SPEC.baFrom,SPEC.ieOut+0.55,OPT);
-  SPEC.baOut=SPEC.ba.end+0.35;
-  SPEC.bE=SPEC.baOut+MOVE;
-  // DETAILS: the digital worker writes tile after tile; as soon as it has finished one, the integration engineer
-  // reworks part of it while the worker moves on: worker, engineer, worker, engineer…
+  SPEC.ieFrom=add(docItems[0].a,[205,78]);
+  SPEC.ie=plan(docItems,SPEC.ieFrom,SPEC.baOut+0.55,OPT);
+  SPEC.ieOut=SPEC.ie.end+0.35;
+  SPEC.bE=SPEC.ieOut+MOVE;
+  // DETAILS: the digital worker writes the first tile and steps away to the lower left of the hex; while it goes,
+  // the other three tiles write themselves, quicker and quicker. The integration engineer reworks part of each tile
+  // the moment it is written: the first, then straight on to the second, the third and the fourth.
   SPEC.tiles=tileQuads(Lo);
   SPEC.lineEnds=D_TEXT.map(d=>{const b=bar(d.x+(Lo[0]-B0[0]),d.y+(Lo[1]-B0[1]),d.lv,d.sv);return {a:oldToF(b.a),b:oldToF(b.b)};});
-  const detailsPlan=order=>{const items=[];order.forEach((tile,n)=>{for(let r=0;r<4;r++){const i=tile*4+r,L=SPEC.lineEnds[i];
-      const it={i,j:tile,a:L.a,b:L.b,dur:wdur(L.a,L.b,SPEED_DETAIL),after:r===3?0.35:0};if(r===0)it.travel=n===0?2.0:1.3;items.push(it);}});
-    return plan(items,PARK.dw,1.5,{speed:105,min:0.55,max:1.0});};
-  // the two must never touch: every option is simulated and the first that keeps them apart is used
-  const RECT=(k,pos)=>{const C=CURS[k],sh=SHAPES[C.sh];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-    for(const q of sh.pa){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
-    const dx=pos[0]-sh.O[0],dy=pos[1]-sh.O[1];
-    return [[x0+dx,y0+dy,x1+dx,y1+dy],[pos[0]+C.box[0],pos[1]+C.box[1],pos[0]+C.box[0]+C.box[2],pos[1]+C.box[1]+C.box[3]]];};
-  const touch=(A,B,m=6)=>A.some(a=>B.some(b=>Math.min(a[2],b[2])-Math.max(a[0],b[0])>-m&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>-m));
-  const tipIE=q=>tipTo('ul',q);
-  const RULE=[1,3,0,2];                                                // 1st tile: its 2nd line; 2nd: its last; 3rd: its first; 4th: its third
-  const WIN=[[0.22,0.68],[0.30,0.78],[0.16,0.58],[0.36,0.84],[0.10,0.52],[0.44,0.90],[0.52,0.94],[0.04,0.44]];
-  // In reading order (top left, top right, bottom left, bottom right). As soon as the worker finishes a tile the
-  // engineer reworks part of it; meanwhile the worker heads for the next tile and hovers just off it (its label well
-  // clear of the engineer) until the engineer has stepped aside, then writes it. Everything is simulated so the two
-  // never touch.
-  const lineItems=(tile,first)=>{const out=[];for(let r=0;r<4;r++){const i=tile*4+r,L=SPEC.lineEnds[i];
-    const it={i,j:tile,a:L.a,b:L.b,dur:wdur(L.a,L.b,SPEED_DETAIL),after:r===3?0.35:0};if(r===0)it.travel=first?2.0:0.95;out.push(it);}return out;};
-  const OFFS=[[0,-72],[-110,-30],[-130,10],[-60,-80],[40,-90],[-150,50],[60,-60]];
-  const build=items=>plan(items,PARK.dw,1.5,{speed:105,min:0.55,max:1.0});
-  let items=lineItems(0,true),ed=[],prevIE=PARK.ie,freeIE=0;
-  for(let n=0;n<4;n++){
-    const tile=n,k=tile*4+RULE[n],L=SPEC.lineEnds[k];
-    const P0=build(items),done=P0.items[P0.items.length-1].te;
-    let got=null;
-    for(let dl=0;dl<=(n===3?2.4:0)+1e-6&&!got;dl+=0.2)for(const [s0,s1] of WIN){if(got)break;   // the last edit may wait for the worker to step away
-      const A=lerp2(L.a,L.b,s0),B=lerp2(L.a,L.b,s1),dur=wdur(A,B,SPEED_DETAIL*0.7);
-      const tr=n===0?1.7:1.2,t0=Math.max(done+0.15+dl,freeIE),ts=t0+tr,te=ts+dur,tA=te+0.25,tB=tA+0.9;
-      for(const side of [add(B,[70,82]),add(B,[110,110]),add(B,[40,130]),PARKD.ie]){if(got)break;
-        const ie=t=>t<t0?tipIE(prevIE):t<ts?tipIE(lerp2(prevIE,A,glide((t-t0)/tr))):t<te?tipIE(lerp2(A,B,sine((t-ts)/dur))):t<tA?tipIE(B):tipIE(lerp2(B,side,glide((t-tA)/(tB-tA))));
-        if(n===3){                                                        // the last tile: the worker goes to its spot
-          const P=build(items),dOut=P.end+0.45,dw=t=>{const r=playPlan(P,t);return DW_TIP(lerp2(add(r.head,[1.5,-2]),PARKD.dw,glide((t-dOut)/MOVE)));};
-          let ok=true;for(let t=done;t<=tB+0.3;t+=0.05)if(touch(RECT('dw',dw(t)),RECT('ie',ie(t)))){ok=false;break;}
-          if(ok)got={items,e:{k,s0,s1,from:prevIE,a:A,b:B,t0,ts,te,side,tA,tB}};continue;}
-        const next=lineItems(tile+1,false);
-        for(const o of OFFS){if(got)break;
-          const W=add(next[0].a,o);
-          // hover over W until the engineer is aside, then down to the next tile
-          const hov={i:-1,a:W,b:W,dur:0,after:0,travel:1.3};const tmp=build([...items,hov]);const atW=tmp.items[tmp.items.length-1].te;
-          hov.dur=Math.max(0.2,tB+0.15-atW);next[0].travel=0.95;
-          const P=build([...items,hov,...next]),endN=P.items[P.items.length-1].te;
-          const dw=t=>{const r=playPlan(P,t);return DW_TIP(add(r.head,[1.5,-2]));};
-          let ok=true;for(let t=done;t<=endN;t+=0.05)if(touch(RECT('dw',dw(t)),RECT('ie',ie(t)))){ok=false;break;}
-          if(ok)got={items:[...items,hov,...next],e:{k,s0,s1,from:prevIE,a:A,b:B,t0,ts,te,side,tA,tB}};}
-      }}
-    if(!got){SPEC.edFail=(SPEC.edFail||[]).concat(n);const A=lerp2(L.a,L.b,WIN[0][0]),B=lerp2(L.a,L.b,WIN[0][1]),t0=Math.max(done+0.15,freeIE),ts=t0+1.2,te=ts+0.5;
-      got={items:n<3?[...items,...lineItems(tile+1,false)]:items,e:{k,s0:WIN[0][0],s1:WIN[0][1],from:prevIE,a:A,b:B,t0,ts,te,side:PARKD.ie,tA:te+0.25,tB:te+1.15}};}
-    items=got.items;ed.push(got.e);prevIE=got.e.side;freeIE=got.e.tB;
-  }
-  SPEC.order=[0,1,2,3];SPEC.details=build(items);SPEC.ed=ed;
-  SPEC.dE=SPEC.details.end;SPEC.dOut=SPEC.dE+0.45;
-  SPEC.tileIn=[0,1,2,3].map(j=>{const it=SPEC.details.items.find(x=>x.j===j);return it.ts-Math.min(it.tr,0.95)*0.55;});
+  const t0Items=[0,1,2,3].map(r=>{const L=SPEC.lineEnds[r];const it={i:r,j:0,a:L.a,b:L.b,dur:wdur(L.a,L.b,SPEED_DETAIL),after:r===3?0.2:0};if(r===0)it.travel=2.0;return it;});
+  SPEC.details=plan(t0Items,PARK.dw,1.5,{speed:105,min:0.55,max:1.0});
+  SPEC.dE=SPEC.details.end;SPEC.dOut=SPEC.dE+0.1;
+  SPEC.autoD=[];{let s=SPEC.dOut+0.2,k=0;for(let j=1;j<4;j++)for(let r=0;r<4;r++){const i=j*4+r,L=SPEC.lineEnds[i];
+    const d=wdur(L.a,L.b,SPEED_DETAIL)*Math.max(0.34,0.8*Math.pow(0.88,k));SPEC.autoD.push({i,j,s,d});s+=d+(r===3?0.2:0.04);k++;}}
+  const lastOf=j=>{const x=SPEC.autoD.filter(a=>a.j===j);return x[x.length-1];};
+  SPEC.tileDone=[SPEC.details.items[3].te,...[1,2,3].map(j=>{const x=lastOf(j);return x.s+x.d;})];
+  SPEC.tileIn=[SPEC.details.items[0].ts-Math.min(SPEC.details.items[0].tr,0.95)*0.55,...[1,2,3].map(j=>SPEC.autoD.find(a=>a.j===j).s-0.4)];
+  {const RULE=[1,3,0,2],WIN=[[0.22,0.68],[0.30,0.78],[0.16,0.58],[0.36,0.84]];let prev=PARK.ie,free=0;SPEC.ed=[];
+   for(let n=0;n<4;n++){const k=n*4+RULE[n],L=SPEC.lineEnds[k],[s0,s1]=WIN[n];
+     const A=lerp2(L.a,L.b,s0),B=lerp2(L.a,L.b,s1),dur=wdur(A,B,SPEED_DETAIL*0.7),tr=n===0?1.6:0.95;
+     const t0=Math.max(free,SPEC.tileDone[n]+(n===0?0.05:0.1-tr*0.7)),ts=Math.max(t0+tr,SPEC.tileDone[n]+(n===0?0.7:0.12)),te=ts+dur,tA=te+0.2,last=n===3;
+     const side=last?PARKD.ie:B,tB=last?tA+0.9:tA+0.01;
+     SPEC.ed.push({k,s0,s1,from:prev,a:A,b:B,t0,ts,te,side,tA,tB});prev=side;free=tA;}}
+  SPEC.order=[0,1,2,3];
   SPEC.edOf=new Array(16).fill(-1);SPEC.ed.forEach((e,n)=>SPEC.edOf[e.k]=n);   // which edit (if any) each line carries
   SPEC.ieDone=SPEC.ed[3].te;SPEC.ieOutD=SPEC.ed[3].tB+0.2;
 }
@@ -1224,29 +1222,31 @@ function specScene(step,t){
   const M={panels:{},cur:{},view:VIEW,zones:null};
   if(step===0){
     const A=ZERO_BRIEF();
-    for(const P of [SPEC.ia,SPEC.dwb,SPEC.ba]){const r=playPlan(P,t);P.items.forEach((it,k)=>{if(it.kind==='line')A.lines[it.i]=r.prog[k];else A.docs[it.i]=r.prog[k];});}
+    for(const a of SPEC.autoB)A.lines[a.i]=clamp((t-a.s)/a.d);
+    for(const P of [SPEC.ia,SPEC.dwb,SPEC.ie]){const r=playPlan(P,t);P.items.forEach((it,k)=>{if(it.kind==='line')A.lines[it.i]=r.prog[k];else A.docs[it.i]=r.prog[k];});}
     A.rw4=sine((t-SPEC.e4a)/(SPEC.e4b-SPEC.e4a));A.rw5=sine((t-SPEC.e5a)/(SPEC.e5b-SPEC.e5a));
     A.slot=sine(t/0.8);A.dots=sine((t-0.35)/0.6);A.tag=sine((t-0.45)/0.9);
     M.panels.A={y:REST_Y,f:0,a:1,...A,ehl:1,ewh:1};
     M.cur.ia=cur('ia',handOff(SPEC.ia,t,'dl',PARK.ia,0,SPEC.iaOut),spawn(t,1.3,2.3));
     const dwT0=SPEC.dwb.items[0].ts-SPEC.dwb.items[0].tr;
     if(t>dwT0-0.05){const c=cur('dw',DW_TIP(handOffTip(SPEC.dwb,t,PARK.dw,2.1,SPEC.dwOut)),spawn(t,dwT0,dwT0+0.9));c.dr=1;M.cur.dw=c;}
-    if(t>SPEC.ieIn-0.05){const tip=q=>tipTo('ul',q);let p;
-      if(t<SPEC.ieAt)p=lerp2(tip(SPEC.ieFrom),tip(SPEC.L4.a),glide((t-SPEC.ieIn)/(SPEC.ieAt-SPEC.ieIn)));
+    if(t>SPEC.baIn-0.05){const tip=q=>tipTo('ul',q);let p;
+      if(t<SPEC.baAt)p=lerp2(tip(SPEC.baFrom),tip(SPEC.L4.a),glide((t-SPEC.baIn)/(SPEC.baAt-SPEC.baIn)));
       else if(t<SPEC.e4b)p=tip(lerp2(SPEC.L4.a,SPEC.L4.b,A.rw4));
       else if(t<SPEC.e5a)p=tip(lerp2(SPEC.L4.b,SPEC.L5.a,glide((t-SPEC.e4b-0.08)/(SPEC.e5a-SPEC.e4b-0.12))));
-      else if(t<SPEC.ieOut)p=tip(lerp2(SPEC.L5.a,SPEC.L5h,A.rw5));
-      else p=lerp2(tip(SPEC.L5h),tip(add(PARK.ie,bob(t,3.7))),glide((t-SPEC.ieOut)/MOVE));
-      M.cur.ie=cur('ie',p,spawn(t,SPEC.ieIn,SPEC.ieIn+0.9));}
-    const baT0=SPEC.ba.items[0].ts-SPEC.ba.items[0].tr;
-    if(t>baT0-0.05)M.cur.ba=cur('ba',handOff(SPEC.ba,t,'up',PARK.ba,5.3,SPEC.baOut),spawn(t,baT0,baT0+0.9));
+      else if(t<SPEC.baOut)p=tip(lerp2(SPEC.L5.a,SPEC.L5h,A.rw5));
+      else p=lerp2(tip(SPEC.L5h),tip(add(PARK.ba,bob(t,5.3))),glide((t-SPEC.baOut)/MOVE));
+      M.cur.ba=cur('ba',p,spawn(t,SPEC.baIn,SPEC.baIn+0.9));}
+    const ieT0=SPEC.ie.items[0].ts-SPEC.ie.items[0].tr;
+    if(t>ieT0-0.05)M.cur.ie=cur('ie',handOff(SPEC.ie,t,'ul',PARK.ie,3.7,SPEC.ieOut),spawn(t,ieT0,ieT0+0.9));
     const doneG={1:A.lines[0]>0.999&&A.lines[1]>0.999,2:A.lines.slice(2).every(v=>v>0.999)&&A.rw5>0.999,3:A.docs.every(v=>v>0.999)};
     M.zones=makeZones(LoAt(REST_Y)).filter(z=>doneG[z.g]);
   }
   if(step===1){
     const k=sine(t/1.4);
     M.panels.A={y:lerp(REST_Y,494.8,k),f:sine((t-0.2)/1.2),a:1,...FULL_BRIEF(),tag:1-sine(t/0.5),ehl:1,ewh:1};
-    const r=playPlan(SPEC.details,t),B=ZERO_DET();SPEC.details.items.forEach((it,k)=>{if(it.i>=0)B.lines[it.i]=r.prog[k];});B.struct=sine((t-0.5)/0.7);
+    const r=playPlan(SPEC.details,t),B=ZERO_DET();SPEC.details.items.forEach((it,k)=>{if(it.i>=0)B.lines[it.i]=r.prog[k];});
+    for(const a of SPEC.autoD)B.lines[a.i]=clamp((t-a.s)/a.d);B.struct=sine((t-0.5)/0.7);
     B.hdr=SPEC.tileIn.map(s=>sine((t-s)/0.7));B.dots=SPEC.tileIn.map(s=>sine((t-s-0.45)/0.5));
     B.tag=sine((t-1.0)/0.9);B.big=[sine((t-1.3)/0.7),sine((t-1.7)/0.7)];
     B.ed=SPEC.ed.map(e=>sine((t-e.ts)/(e.te-e.ts)));
@@ -1272,13 +1272,9 @@ function specScene(step,t){
     const Cy=REST_Y+(1-sine((t-0.1)/1.0))*16;
     M.panels.C={y:Cy,f:0,a:1,g:sine((t-0.6)/0.9),zoom:lerp(3.0,1,sine((t-0.6)/4.6)),tag:sine((t-0.6)/1.0)};
     if(t>1.6)M.zones=graphNodeZones(LoAt(M.panels.C.y),M.panels.C.zoom);
-    // the worker checks the graph along the left-hand front edge, the enterprise architect along the right-hand one:
-    // both the whole way, up and down together (their labels hang outward, to the left and to the right)
-    {const Lf=[PX0,Cy],R=[PX0+PR[0],Cy+PR[1]],Bc=[PX0+PB[0],Cy+PB[1]];
-     const lT=s=>add(lerp2(Lf,Bc,s),[0,-7]),rT=u=>add(lerp2(R,Bc,u),[0,-7]);
-     const pp=lerp(0.05,0.95,pingpong(Math.max(0,t-2.6),4.4));          // one rhythm for both
-     M.cur.ea=cur('ea',lerp2(tipTo('ul',add(rT(0.05),[30,30])),tipTo('ul',rT(pp)),sine((t-5.3)/1.0)),spawn(t,5.3,6.2));
-     const c=cur('dw',DW_TIP(lerp2(add(PARKD.dw,bob(t,2.1)),lT(pp),glide((t-0.4)/2.2))),1);c.dr=1;M.cur.dw=c;}
+    // the worker and the enterprise architect float on the hex either side of the graph, labels hanging outward
+    M.cur.ea=cur('ea',tipTo('ul',add(PARK.ia,bob(t,0.7))),spawn(t,1.4,2.3));
+    {const c=cur('dw',DW_TIP(add(PARKD.dw,bob(t,2.1))),1);c.dr=1;M.cur.dw=c;}
   }
   return M;
 }
@@ -1286,7 +1282,7 @@ function specScene(step,t){
 /* ---- 02 Stay in control ---- */
 // the worker picks out the last two lines, asks; the engineer chooses; the two lines clear themselves,
 // the worker writes the new ones (white from the start, the last one shorter) and returns beside the panel
-const CTRL={dw0:[247.4,613],dw3:[308.6,646],clear:7.3};
+const CTRL={dw0:[247.4,613],dw3:[308.6,646],clear:6.6};
 {
   const Lo=LoAt(594.8);
   const l7=briefLineF(Lo,7), n8=briefLineF(Lo,8,G8.half), o8=briefLineF(Lo,8,G8.long);
@@ -1312,19 +1308,19 @@ function ctrlScene(step,t){
   const gone=sine((t-CTRL.clear)/0.8);                             // the old two lines retract on their own
   if(t<CTRL.clear+0.8){A.lines[7]=1-gone;A.lines[8]=1-gone;}
   else{A.g8=G8.half.slice();A.lines[7]=r.prog[0];A.lines[8]=r.prog[1];}
-  A.click=sine((t-2.2)/0.3);                                       // picked: white, and the new lines are white too
+  A.click=sine((t-1.45)/0.3);                                       // picked: white, and the new lines are white too
   M.panels.C={y:REST_Y,f:1,a:1,g:1,zoom:1,tag:0};
   M.panels.B={y:608.8,f:1,a:1,...FULL_DET()};
   M.panels.A={y:594.8,f:0,a:1,...A};
-  const at3=lerp2(CTRL.dw0,CTRL.dw3,sine(clamp(t/2.0)));           // fades in on its way down to the lines — one motion
-  const parked=lerp2(at3,CTRL.park,sine((t-2.5)/1.1));
+  const at3=lerp2(CTRL.dw0,CTRL.dw3,easeOut(clamp(t/1.45)));       // glides in and lands on the lines as it clicks — one motion
+  const parked=lerp2(at3,CTRL.park,glide((t-1.62)/1.15));        // and leaves straight away
   let dw=parked;                                                   // after the click it steps back a little and waits there
   if(t>CTRL.plan.items[0].ts-CTRL.plan.items[0].tr)dw=tipTo('up',add(r.head,[0,-2.5]));
   if(t>CTRL.end+0.2)dw=lerp2(tipTo('up',add(CTRL.plan.last,[0,-2.5])),CTRL.dw0,sine(clamp((t-CTRL.end-0.2)/1.4)));
-  M.cur.dw=cur('dw',dw,spawn(t,0,0.9),Math.sin(Math.PI*clamp((t-2.1)/0.3)));
-  M.poll={pos:parked,open:sine((t-3.1)/0.6)*(1-sine((t-6.6)/0.5)),inner:sine((t-3.4)/0.5)*(1-sine((t-6.5)/0.3)),sel:sine((t-5.7)/0.4)};   // the prompt sits under the worker
-  const tgt=tipTo('ul',CTRL.opt);let p=lerp2([440,800],tgt,sine(clamp((t-3.9)/1.6)));p=lerp2(p,[470,820],sine(clamp((t-6.8)/1.1)));
-  M.cur.ie=cur('ie',p,spawn(t,3.9,4.7)*(1-spawn(t,7.1,7.9)),Math.sin(Math.PI*clamp((t-5.65)/0.3)));
+  M.cur.dw=cur('dw',dw,spawn(t,0,0.7),Math.sin(Math.PI*clamp((t-1.3)/0.32)));
+  M.poll={pos:parked,open:sine((t-2.4)/0.6)*(1-sine((t-5.9)/0.5)),inner:sine((t-2.7)/0.5)*(1-sine((t-5.8)/0.3)),sel:sine((t-5.0)/0.4)};   // the prompt sits under the worker
+  const tgt=tipTo('ul',CTRL.opt);let p=lerp2([440,800],tgt,sine(clamp((t-3.2)/1.6)));p=lerp2(p,[470,820],sine(clamp((t-6.1)/1.1)));
+  M.cur.ie=cur('ie',p,spawn(t,3.2,4.0)*(1-spawn(t,6.4,7.2)),Math.sin(Math.PI*clamp((t-4.95)/0.3)));
   return M;
 }
 
@@ -1476,6 +1472,21 @@ SEC.forEach(sec=>{const ctl=sec.el.querySelector('.hw-ctl');if(!ctl)return;
   const b=ctl.querySelector('.hw-bar'),tb=ctl.querySelector('.hw-tabs');
   if(tb){tb.dataset.sec=sec.i;ovEl.appendChild(tb);}if(b){b.dataset.sec=sec.i;ovEl.appendChild(b);}ctl.remove();});
 function syncOv(){ovEl.querySelectorAll('[data-sec]').forEach(e=>e.classList.toggle('on',+e.dataset.sec===curSec));}
+copies.forEach(el=>{const sl=document.createElement('div');sl.className='hw-slot';el.appendChild(sl);});
+const paneHome={parent:pane.parentNode,next:pane.nextSibling};
+function placePane(){
+  if(mobile()){const slot=copies[curSec].querySelector('.hw-slot');if(pane.parentNode===slot)return false;
+    const was=pane.parentNode;if(was&&was.classList&&was.classList.contains('hw-slot')&&W){try{was.style.backgroundImage='url('+cv.toDataURL('image/jpeg',0.82)+')';}catch(e){}}
+    slot.appendChild(pane);slot.style.backgroundImage='';return true;}
+  if(pane.parentNode!==paneHome.parent){paneHome.parent.insertBefore(pane,paneHome.next);return true;}
+  return false;}
+let posterT=0;function posterSoon(){clearTimeout(posterT);posterT=setTimeout(makePosters,260);}
+function makePosters(){if(!mobile()||!W||!Hh)return;
+  const keep={c:curSec,g1:glide1,g2:glide2,ls:lastState,m:morph,ca:carry,sh:shown};
+  SEC.forEach((sec,i)=>{if(i===keep.c)return;const slot=copies[i].querySelector('.hw-slot');if(!slot||slot.style.backgroundImage)return;
+    curSec=i;morph=null;glide1=glide2=lastState=null;carry=new Set();render(0);
+    try{slot.style.backgroundImage='url('+cv.toDataURL('image/jpeg',0.82)+')';}catch(e){}});
+  curSec=keep.c;glide1=keep.g1;glide2=keep.g2;lastState=keep.ls;morph=keep.m;carry=keep.ca;render(0);}
 let LAY={tabsB:60,barT:800,gx:0,gw:0},OVR=[];
 function ovRects(){const pr=pane.getBoundingClientRect();OVR=[];
   [...ovEl.children].filter(e=>parseFloat(getComputedStyle(e).opacity)>.02).forEach(e=>{const r=e.getBoundingClientRect();const p=18;
@@ -1506,6 +1517,7 @@ function setCurrent(i){
   reset(SEC[curSec]);curSec=i;show(SEC[i],SEC[i].step,DWELL);
   startMorph(SECTIONS[i].key==='fly'?1.2:.88);
   crumbs.forEach((b,k)=>{if(k===i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});syncOv();
+  if(placePane()){resize();}
   if(mobile()){const b=crumbs[i];crumbRow.scrollTo({left:Math.max(0,b.offsetLeft-crumbRow.clientWidth/2+b.offsetWidth/2),behavior:reduce?'auto':'smooth'});}
 }
 syncOv();
@@ -1527,7 +1539,8 @@ HWROOT.querySelectorAll('.hw-tabs').forEach(tl=>tl.addEventListener('keydown',e=
 
 // the current step = the copy block across the middle of the graphic
 function currentFromScroll(){
-  const r=pane.getBoundingClientRect(),mid=mobile()?r.bottom+(innerHeight-r.bottom)*0.35:r.top+r.height/2;
+  if(mobile()){let best=0,bd=1e9;copies.forEach((el,i)=>{const b=el.querySelector('.hw-slot').getBoundingClientRect();const d=Math.abs((b.top+b.bottom)/2-innerHeight*0.52);if(d<bd){bd=d;best=i;}});return best;}
+  const r=pane.getBoundingClientRect(),mid=r.top+r.height/2;
   let best=0,bd=1e9;copies.forEach((el,i)=>{const b=el.getBoundingClientRect();const d=mid<b.top?b.top-mid:mid>b.bottom?mid-b.bottom:0;if(d<bd){bd=d;best=i;}});
   return best;
 }
@@ -1538,13 +1551,13 @@ function resize(){
   dpr=Math.min(devicePixelRatio||1,2);W=pane.clientWidth;Hh=pane.clientHeight;
   cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);
   {const mob=mobile(),padX=mob?20:64,tY=mob?12:36,tH=26,bB=mob?18:56,gMin=mob?12:36,hw=HEXW[1]-HEXW[0];
-   sBase=mob?Math.min(W/600,Hh/560):Math.min(W/820,Hh/600,1.3);        // the size every step had before (no zoom)
+   sBase=mob?Math.min(W/640,Hh/600):Math.min(W/820,Hh/600,1.3);        // the size every step had before (no zoom)
    const edge=mob?12:64,top=edge;                                             // two divider-heights in from the top and the bottom
    LAY={tabsB:top+tH,barT:Hh-edge,gx:W/2+(HEXW[0]-(HEXW[0]+HEXW[1])/2)*sBase,gw:hw*sBase};
    pane.style.setProperty('--gx',LAY.gx.toFixed(1)+'px');pane.style.setProperty('--gw',LAY.gw.toFixed(1)+'px');
    pane.style.setProperty('--ty',top+'px');pane.style.setProperty('--by',LAY.barT+'px');
    VIEW.cx=(HEXW[0]+HEXW[1])/2;VIEW.cy=cyFor(HEX_TOPY);}
-  netK=(mobile()?Math.min(W/800,Hh/540):Math.min(W/880,Hh/570,1.25))/sBase;
+  netK=(mobile()?Math.min(W/940,Hh/560):Math.min(W/880,Hh/570,1.25))/sBase;
 }
 
 /* =========================================================================
@@ -1600,7 +1613,7 @@ function render(dt){
     const k=hole.ready?1-Math.exp(-dt*3):1;
     hole.cx+=(tx-hole.cx)*k;hole.cy+=(ty-hole.cy)*k;hole.rx+=(trx-hole.rx)*k;hole.ry+=(try_-hole.ry)*k;hole.ready=true;}
   // hover: brief lines / documents, detail tiles
-  const g=inPane?pickZone(zones,ptr):0;
+  const g=inPane&&!mobile()?pickZone(zones,ptr):0;
   cv.style.cursor=g?'pointer':'';
   const k=1-Math.exp(-dt*7);
   for(const q of [1,2,3])hv[q]+=((g===q?1:0)-hv[q])*k;
@@ -1651,19 +1664,19 @@ function frame(now){
   render(dt);
   if(!reduce)wake();
 }
-function resized(){resize();invalidate();}
+function resized(){if(mobile()&&!frozen)curSec=Math.min(curSec,SEC.length-1);placePane();resize();invalidate();if(mobile())posterSoon();}
 addEventListener('resize',resized);
-addEventListener('scroll',invalidate,{passive:true});
+addEventListener('scroll',()=>{if(mobile()&&!frozen){const i=currentFromScroll();if(i!==curSec)setCurrent(i);}invalidate();},{passive:true});
 document.addEventListener('visibilitychange',invalidate);
 motionPref.addEventListener('change',()=>{reduce=motionPref.matches;invalidate();});
-document.fonts.ready.then(invalidate);
+document.fonts.ready.then(()=>{invalidate();if(mobile()){copies.forEach(el=>{const s=el.querySelector('.hw-slot');if(s&&s.firstChild!==pane)s.style.backgroundImage='';});posterSoon();}});
 resized();
 window.__set=(i,step,t,keepMorph)=>{frozen=true;wake();setCurrent(i);const sec=SEC[i];sec.step=step;sec.dwell=0;sec.clock=t;sec.hold=null;sec.cd=Math.min(t,sec.def.len[step]);setTabs(sec);hole.ready=false;if(!keepMorph){morph=null;glide1=glide2=null;}};
 window.__morph=(i,step,t,from)=>{frozen=true;wake();const sec=SEC[i];curSec=i;sec.step=step;sec.dwell=0;sec.clock=t;morph={from,s:0,dur:1.7};};
 window.__snap=()=>lastState;
 window.__free=()=>{frozen=false;wake();};
 window.__len=()=>SEC.map(s=>s.def.len.map(v=>+v.toFixed(2)));
-window.__state=()=>({cur:curSec,step:SEC[curSec].step,t:+(SEC[curSec].clock-SEC[curSec].dwell).toFixed(2),cd:+SEC[curSec].cd.toFixed(2),morph:!!morph,y:Math.round(scrollY)});
+window.__spec=()=>SPEC;window.__state=()=>({cur:curSec,step:SEC[curSec].step,t:+(SEC[curSec].clock-SEC[curSec].dwell).toFixed(2),cd:+SEC[curSec].cd.toFixed(2),morph:!!morph,y:Math.round(scrollY)});
 window.__toScreen=(x,y)=>[OX+x*s,OY+y*s];
 window.__ready=true;
 }
@@ -1699,7 +1712,7 @@ const problemHover = window.__dgxProblemHover || new WeakMap();
 
 const finCss=document.createElement('style');finCss.id='dgx-flow-css';finCss.textContent=`
 .fin-track{display:none}
-@media (min-width:992px) and (min-height:520px) and (prefers-reduced-motion:no-preference){
+@media (min-height:520px) and (prefers-reduced-motion:no-preference){
 .dgx-flow [data-dgx="dark-top"] .dgx-dark-head{padding-top:30px}
 .dgx-flow [data-dgx="fin-run"]{display:block;height:clamp(104px,21vh,228px)}
 .dgx-flow [data-dgx="fin-slot"]{display:block;height:270px}
@@ -1719,6 +1732,7 @@ const finCss=document.createElement('style');finCss.id='dgx-flow-css';finCss.tex
 .fin-trims .h{height:1px;left:0;right:0}
 .fin-trims .v{width:1px;top:0;bottom:0}
 @media (max-width:991px){.fin-trims{display:none}}
+@media (max-width:991px) and (min-height:520px) and (prefers-reduced-motion:no-preference){.dgx-flow [data-dgx="fin-run"]{height:clamp(60px,12vh,140px)}.dgx-flow [data-dgx="fin-slot"]{height:220px}}
 `;document.head.appendChild(finCss);
 const groups = card => [...card.querySelectorAll('.pc-art > svg')].map(s=>[...s.querySelectorAll('.el')]);
 
@@ -2063,7 +2077,7 @@ function measure(){
   exitAt=how.querySelector('.hw-hiw').getBoundingClientRect().bottom+y-.02*vh;   // once How it works has left the screen
   exitSpan=Math.min(620,vh*.62);
   passed=null;
-  if(!flow||narrow.matches||still.matches||!ctx||vh<520){
+  if(!flow||still.matches||!ctx||vh<520){
     if(L){restore();clearShade();L=null;}
     return;
   }
@@ -2075,7 +2089,7 @@ function measure(){
   const fromX=rect.left+rect.width/2;
   const fromY=rect.top+y+art.offsetTop+vb.height*svgScale/2;
   const fit=vh-(box.bottom+y-fromY)-24;
-  const pin=Math.round(clamp(fit,Math.max(52,vb.height*svgScale/2+8),vh*.27));
+  const pin=narrow.matches?Math.round(vh*.4):Math.round(clamp(fit,Math.max(52,vb.height*svgScale/2+8),vh*.27));
   const land=pin;
   const k0=svgScale*scaleSVG,k1=clamp(1.5*k0,.97,1.34);
   const below=(OUT.rHex*OUT.S*(.5+C30)*IS+sideH/2+14)*k1+44;
