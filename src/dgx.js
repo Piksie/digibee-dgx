@@ -1,4 +1,4 @@
-/*! DGX sections for digibee.com (Webflow) — v0.4.0
+/*! DGX sections for digibee.com (Webflow) — v0.4.1
  * Runs only where a [data-dgx="story"] wrapper exists. In the Webflow Designer custom code does not run,
  * so the sections stay static there; on the published page this adds the motion.
  * Webflow layers keep their own #DGX / … classes; this script adds short internal aliases
@@ -2172,8 +2172,9 @@ function draw(q,y,night){
   // Match the velocity of the page at both ends of the sticky interval, and never move against it.
   const {easeIn,ramp}=L;
   const catchUp=d=>d<easeIn?d-d*d/(2*easeIn):easeIn/2;
-  const leaving=clamp(1-(1-q)*span/ramp);
-  const dy=-catchUp(q*span)-ramp*leaving**3/3;
+  const qy=clamp((y-start)/span);   // the sticky stage moves with the real scroll, so its offset must too
+  const leaving=clamp(1-(1-qy)*span/ramp);
+  const dy=-catchUp(qy*span)-ramp*leaving**3/3;
   // Move the real SVG through the first part of the arc so a live spotlight
   // settles on the original drawing before the identical canvas paths take over.
   if(q<.105){
